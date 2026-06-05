@@ -17,7 +17,7 @@ Companion R labs for *Experiments and Causal Inference*. Each folder contains th
 | 5 | Regression I | Simple OLS; interpreting coefficients, SEs, and model fit | — |
 | 6 | Regression II | Multiple regression with controls and model comparison | — |
 | 7 | Regression Diagnostics | Residual plots, influential observations, and multicollinearity | — |
-| 8a | Analyzing Experiments | Estimating ATEs; randomization checks and covariate adjustment | — |
+| 8a | Analyzing Experiments | Estimating ATEs; covariate adjustment | — |
 | 8b | Treatment Effects and Uncertainty | ATEs with regression, subgroup effects, multiple comparisons, and power | LAPOP Colombia 2023 |
 | 9 | Interactions | Interaction terms; marginal effects and interaction plots | — |
 | 10 | Mediation | Causal mediation analysis; direct and indirect effects | — |
@@ -25,7 +25,7 @@ Companion R labs for *Experiments and Causal Inference*. Each folder contains th
 | 12 | Regression Discontinuity | Sharp RD design; local linear regression and bandwidth selection | — |
 | 13 | Time Series Basics | Trends, autocorrelation, and country-year panel data | V-Dem v14 (install `vdemdata`) |
 | 14 | Difference in Differences | Two-way fixed effects DiD; parallel trends and event-study plots | — |
-| 15 | Event Studies | Dynamic treatment effects and leads/lags | — |
+| 15 | Event Studies | Event study basics | — |
 | 16 | Matching | Propensity score and exact matching; balance checks and ATT | — |
 | — | Outputting Your Results | Exporting clean tables and plots to Word, PDF, and HTML | — |
 
