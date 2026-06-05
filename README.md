@@ -8,26 +8,26 @@ Companion R labs for *Experiments and Causal Inference*. Each folder contains th
 
 ## Contents
 
-| Lab | Topic | Data |
-|-----|-------|------|
-| 1 | R Basics | — |
-| 2 | Descriptive Statistics | LAPOP Mexico 2023 |
-| 3 | Central Limit Theorem | — |
-| 4 | Bivariate Hypothesis Testing | LAPOP Mexico 2019 |
-| 5 | Regression I | — |
-| 6 | Regression II | — |
-| 7 | Regression Diagnostics | — |
-| 8a | Analyzing Experiments | — |
-| 8b | Treatment Effects and Uncertainty | LAPOP Colombia 2023 |
-| 9 | Interactions | — |
-| 10 | Mediation | — |
-| 11 | Instrumental Variables | — |
-| 12 | Regression Discontinuity | — |
-| 13 | Time Series Basics | V-Dem (R package) |
-| 14 | Difference in Differences | — |
-| 15 | Event Studies | — |
-| 16 | Matching | — |
-| — | Outputting Your Results | — |
+| Lab | Topic | Description | Data |
+|-----|-------|-------------|------|
+| 1 | R Basics | Objects, vectors, data frames, and loading packages | — |
+| 2 | Descriptive Statistics | Bar charts, histograms, cross-tabulations, and group means | LAPOP Mexico 2023 |
+| 3 | Central Limit Theorem | Simulation-based demonstration of the CLT and sampling distributions | — |
+| 4 | Bivariate Hypothesis Testing | Chi-squared tests, t-tests, and bivariate correlation | LAPOP Mexico 2019 |
+| 5 | Regression I | Simple OLS; interpreting coefficients, SEs, and model fit | — |
+| 6 | Regression II | Multiple regression with controls and model comparison | — |
+| 7 | Regression Diagnostics | Residual plots, influential observations, and multicollinearity | — |
+| 8a | Analyzing Experiments | Estimating ATEs; randomization checks and covariate adjustment | — |
+| 8b | Treatment Effects and Uncertainty | ATEs with regression, subgroup effects, multiple comparisons, and power | LAPOP Colombia 2023 |
+| 9 | Interactions | Interaction terms; marginal effects and interaction plots | — |
+| 10 | Mediation | Causal mediation analysis; direct and indirect effects | — |
+| 11 | Instrumental Variables | 2SLS estimation; weak instruments and the first-stage F-test | — |
+| 12 | Regression Discontinuity | Sharp RD design; local linear regression and bandwidth selection | — |
+| 13 | Time Series Basics | Trends, autocorrelation, and country-year panel data | V-Dem (R package) |
+| 14 | Difference in Differences | Two-way fixed effects DiD; parallel trends and event-study plots | — |
+| 15 | Event Studies | Dynamic treatment effects and leads/lags | — |
+| 16 | Matching | Propensity score and exact matching; balance checks and ATT | — |
+| — | Outputting Your Results | Exporting clean tables and plots to Word, PDF, and HTML | — |
 
 ---
 
