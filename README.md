@@ -23,7 +23,7 @@ Companion R labs for *Experiments and Causal Inference*. Each folder contains th
 | 10 | Mediation | Causal mediation analysis; direct and indirect effects | — |
 | 11 | Instrumental Variables | 2SLS estimation; weak instruments and the first-stage F-test | — |
 | 12 | Regression Discontinuity | Sharp RD design; local linear regression and bandwidth selection | — |
-| 13 | Time Series Basics | Trends, autocorrelation, and country-year panel data | V-Dem (R package) |
+| 13 | Time Series Basics | Trends, autocorrelation, and country-year panel data | V-Dem v14 (install `vdemdata`) |
 | 14 | Difference in Differences | Two-way fixed effects DiD; parallel trends and event-study plots | — |
 | 15 | Event Studies | Dynamic treatment effects and leads/lags | — |
 | 16 | Matching | Propensity score and exact matching; balance checks and ATT | — |
