@@ -1,0 +1,92 @@
+---
+title: "Instrumental Variables"
+output:
+  word_document: default
+  html_notebook: default
+---
+
+Here, we will replicate Models 1 and 2 in Table 4 of AJR 2001.
+
+# Set Up
+
+```{r}
+
+library(pacman)
+
+p_load(haven, ivreg, tidyverse, texreg)
+
+ajr_dat <- read_dta("maketable4.dta")
+
+
+```
+
+# Descriptives
+
+Our outcome is log gdp/capita (`logpgp95`), our main independent variable is protection against expropriation, (`avexpr`), and our instrument is logged settler mortality (`logem4`).
+
+```{r}
+
+attach(ajr_dat)
+
+# gdp/capita 
+summary(logpgp95)
+
+# protection against expropriation 
+summary(avexpr)
+
+# settler mortality 
+summary(logem4)
+
+detach(ajr_dat)
+
+```
+
+# Models
+
+```{r}
+
+# We'll use the ivreg package
+
+# The syntax is ivreg(dependent variable ~ independent variable | instrument, data)
+
+model1 <- ivreg(logpgp95 ~ avexpr | logem4, data = subset(ajr_dat, baseco == 1))
+
+
+summary(model1)
+
+# Grab the first stage results -- Model 1
+coefs <- round(coef(model1, component = "stage1"), 2)
+ses <- round(sqrt(diag(vcov(model1, component = 'stage1'))), 2)
+
+# First Stage
+rbind(coefs, ses)
+
+
+# Model 2, Controlling for Latitude
+model2 <- ivreg(logpgp95 ~ avexpr + lat_abst | 
+                  lat_abst + logem4, data = subset(ajr_dat, baseco == 1))
+
+summary(model2)
+
+
+# Grab the first stage results -- Model 2
+coefs <- round(coef(model2, component = "stage1"), 2)
+ses <- round(sqrt(diag(vcov(model2, component = 'stage1'))), 2)
+
+# First Stage
+rbind(coefs, ses)
+
+
+# Results
+screenreg(list(model1, model2))
+
+
+
+
+
+
+
+```
+
+
+

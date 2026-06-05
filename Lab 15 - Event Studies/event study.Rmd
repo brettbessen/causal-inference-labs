@@ -1,0 +1,146 @@
+---
+title: "R Notebook"
+output: html_notebook
+---
+
+# Read in the Data 
+
+```{r, warning=F, message=F}
+library(readxl)
+library(lubridate)
+library(tidyverse)
+library(janitor)
+library(marginaleffects)
+library(texreg)
+library(reshape2)
+
+# Our data
+bush_dat <- read_xlsx("bush_approval.xlsx")
+
+
+# Clean the names a bit (using janitor package)
+bush_dat <- clean_names(bush_dat)
+
+```
+
+# Clean up the date variable
+
+Don't worry to much about this code.  I am just converting the variable into `date` variable (which is actually a date range) into a usable date.  
+
+```{r}
+
+# Separate original variable into strings 
+date_sep <- str_split(bush_dat$date, " |-")
+
+# Grab string and append to dataframe
+for (i in 1:length(date_sep)) {
+   bush_dat[i,"year"] <- date_sep[[i]][1]
+   bush_dat[i,"month"] <- date_sep[[i]][2]
+   bush_dat[i,"day"] <- date_sep[[i]][3]
+}
+
+# Paste year-month-day
+bush_dat$date <- paste(bush_dat$year, 
+                       bush_dat$month, 
+                       bush_dat$day, sep = "-")
+
+# Convert to date
+bush_dat$date <- ymd(bush_dat$date)
+
+# Sort by date
+bush_dat <- arrange(bush_dat, bush_dat$date)
+
+# Make Lag of approval (this is our lag dv)
+bush_dat$lag_approval <- lag(bush_dat$approve)
+
+
+```
+
+# Simple Plot
+
+We can use ggplot to plot approval over time. 
+
+```{r}
+
+
+ggplot(bush_dat, aes(x=date, y = approve)) +
+  geom_line() + # line 
+  scale_y_continuous(limits = c(0,100)) +  # set y scale: 0 - 100
+  scale_x_date(date_labels = "%b-%Y") + # format for date labels 
+  theme_minimal() # theme 
+
+
+```
+
+# Compare Predictioned v Actual Opinion
+
+```{r}
+
+# Data before 9/11
+est_dat <- bush_dat %>% 
+ filter(date < ymd("2001-09-11")) 
+
+
+# Model with before 9/11 data  
+m_pred <-  lm(approve ~ date + lag_approval, est_dat)
+
+# Get our model predictions 
+bush_dat$m1_preds <- predict(m_pred, newdata = bush_dat)
+
+
+# Plot Predicted versus actual 
+ggplot(bush_dat) + 
+  geom_line(aes(date, m1_preds), color = "blue") + # predicted
+  geom_line(aes(date, approve), color = "red") +   # actual 
+  scale_x_date(date_labels = "%b-%Y") + 
+  scale_y_continuous(limits = c(0,100)) 
+
+
+# zoom in out just after the event
+filter(bush_dat, date < ymd("2002-09-11")) %>% 
+ggplot() + 
+  geom_line(aes(date, m1_preds), color = "blue") + # predicted
+  geom_line(aes(date, approve), color = "red") +   # actual 
+  scale_x_date(date_labels = "%b-%Y") + 
+  scale_y_continuous(limits = c(0,100)) 
+
+
+
+```
+
+
+#Segmented Regression
+
+```{r}
+# Code before and after 9/11
+bush_dat$post_911 <-  NA
+bush_dat$post_911[1:21] <-  0
+bush_dat$post_911[22:282] <-  1
+
+# Center our date variable around 9-11
+# date_centered is a numeric variable counting days from 9-11
+bush_dat$date_centered <- as.numeric(bush_dat$date - ymd("2001-9-11"))
+
+# Model 1 - Simple Segmented Regression 
+m1 <- lm(approve ~ date_centered  * post_911, bush_dat)
+bush_dat$m1_preds <- predict(m1) #predictions
+
+summary(m1)
+
+#Plot Preds Model 1
+ggplot(bush_dat, aes(date_centered, m1_preds)) +
+  geom_line()
+
+# Model 2 - Add Lag DV
+m2 <- lm(approve ~ date_centered  * post_911 + lag_approval, bush_dat)
+bush_dat$m2_preds <- c(NA,predict(m2)) # predictions
+
+#Plot Preds Model 2
+ggplot(bush_dat, aes(date_centered, m2_preds)) +
+  geom_line()
+
+# Print our models 
+screenreg(list(m1, m2))
+
+```
+

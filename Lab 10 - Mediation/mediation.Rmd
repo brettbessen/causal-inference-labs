@@ -1,0 +1,116 @@
+
+```{r, warning=FALSE, message=F}
+library(foreign)
+library(stargazer)
+library(mediation)
+library(tidyverse)
+
+dat <- read.dta("brader_trim_nomiss.dta")
+
+```
+
+This lab is adapted from: Imai, Kosuke, et al. "Unpacking the black box of causality: Learning about causal mechanisms from experimental and observational studies." American Political Science Review 105.4 (2011): 765-789.
+
+
+# Simple Mediation Analysis
+
+We'll test the following, replicating Brader et al 2008:
+
+\begin{align}
+Article Tone \rightarrow Anxiety \rightarrow Immigration Preferences  
+\end{align}
+
+Note that I've omitted control variables for simplicity. In fact, our mediation analysis should include controls for variables that may confound the relationship between M and Y. 
+
+## Our variables
+
+```{r}
+
+# Treatment: 1 = Negative Immigration Story, 0 = Unrelated story  
+dat %>% 
+  count(tone)
+
+# Mediator: Anxiety
+dat %>% 
+  summarise(min(emo),
+            max(emo),
+            mean(emo))
+
+# Outcome: Immigration Preference 
+# 1 = Lowest level of immigration, 4 = Highest level of immigration
+dat %>% 
+  summarise(min(immigr),
+            max(immigr),
+            mean(immigr))
+
+
+```
+
+
+
+## Baron and Kenny Method
+
+We estimate three models:  1) Regress the mediator on the treatment, 2) regress the outcome on the treatment, regress the outcome on the mediator and treatment. 
+
+
+```{r}
+
+# 1) Tone --> Emotion
+model.xm <- lm(emo ~ tone_eth, dat)
+
+# 2) Tone --> Immig Preferences
+model.xy <- lm(immigr ~ tone_eth, dat)
+
+# 3) Tone --> Emotion --> Immig Preferences
+model.xmy <- lm(immigr ~ emo + tone_eth, dat)
+
+# Print the results
+stargazer(model.xm, model.xy, model.xmy, type = "text")
+
+# Out to word
+# stargazer(model.xm, model.xy, model.xmy,
+#           type = "html", digits = 2,
+#           out = "med.htm")
+
+```
+
+We can estimate the mediation effect by multiplying the coefficients on our treatment (in model 1) and our mediator (in model 3): 
+
+```{r}
+round(x = coef(model.xm)["tone_eth"] * coef(model.xmy)["emo"], 
+      digits = 2)
+```
+
+## Imai Approach
+
+
+```{r}
+
+# Mediation Model 
+# X -- > M
+med_fit <- lm(emo ~ tone, dat)
+
+
+# Outcome Model
+# X + M --> Y
+out_fit <- lm(immigr ~ emo + tone, dat)
+
+# Run the mediate function
+med_out <-  mediate(model.m = med_fit,
+                    model.y = out_fit,
+                    treat = "tone",
+                    mediator = "emo",
+                    sims = 500)
+
+# Summarize the output
+summary(med_out)
+
+# Plot the output
+plot(med_out)
+
+
+```
+
+Note that the ACME is the estimate of the average causal mediation effect. 
+
+

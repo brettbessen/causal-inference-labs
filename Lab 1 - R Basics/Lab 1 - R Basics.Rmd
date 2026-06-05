@@ -1,0 +1,196 @@
+---
+title: "Lab 1 - R Basics"
+output:
+  pdf_document: default
+  html_document:
+    df_print: paged
+---
+
+# Introduction
+
+This is a *very* partial introduction to R, where I'll introduce some basics you'll find useful over the semester. However, I recommend checking out at least one the following resources for more information:
+
+- [Manual de R](https://fhernanb.github.io/Manual-de-R/)
+- [R para Principantes](https://cran.r-project.org/doc/contrib/rdebuts_es.pdf)
+- [R Manuals](https://rstudio.github.io/r-manuals/r-intro/)
+- [R para Ciencia de Datos](https://es.r4ds.hadley.nz/) 
+- [R for Data Science](https://r4ds.had.co.nz/) 
+
+# Basic Operations
+
+At it's most basic, R is simply a fancy calculator:
+
+```{r}
+
+4 + 2 
+
+6 * 6
+
+```
+
+# Object Orientation
+
+R is an object-oriented, meaning that we can save objects by name and manipulate them later. 
+
+Below, we'll create objects called `x` and `y`, then add them together.
+
+```{r}
+
+x <- 10 # make x 
+
+y <- 20 # make y
+
+x + y  # add them together
+
+```
+
+# Objects
+
+
+There are many different types of objects in R. Learning some basic types of objects will make things much easier in the long run, as we can do different operations on different objects. Check out [R Inferno](https://www.burns-stat.com/documents/tutorials/impatient-r/#keyobjects) for a short an introduction to some basic objects.
+
+
+## Vectors
+
+We can create vectors like this:
+
+```{r}
+
+vec1 <- c(1, 4, 5, 8, 7) # make a numeric vector
+
+vec2 <- c("Sarah", "Juana", "Ricky", "Martin") # make a character vector
+
+ 
+```
+
+We use `c()` (which stands for  concatenate) to combine integers or strings into a vector.
+
+If we want to find out what type of object we have we can use the `class()` function:
+
+
+```{r}
+
+class(vec2)
+
+
+```
+
+We can see, for instance, that `vec2` is character vector. 
+
+
+## Data Frames 
+
+We'll usually be working with data frames when we do analysis in R. Data frames are rectangular data structures that contain rows (horizontally) and columns (vertically). Best practice is to have the observations along the rows and the variables along the columns. Let's take a look using a built in dataframe:
+
+```{r}
+
+data <- mtcars # grab the mtcars data
+
+head(data) # look at the first six observations
+
+
+```
+
+Here, we have information information about 6 different cars (the first 6 rows in the dataset). Note that there is a row for each car and that each columns describes some feature of the car in that row.  For instance, the first column records miles per gallon for each car.
+
+We can grab just the column recording miles/gallon using the extract operator, `$`:
+
+```{r}
+
+mpg_vec <- data$mpg # grab the mpg column, call it mpg vec
+
+class(mpg_vec)
+
+
+```
+We now have a numeric vector called `mpg_vec`. 
+
+# Functions 
+
+Functions are used to manipulate objects and, ultimately, to analyze data. We've already used some functions, such as `class()`  and `head()` in the code above. 
+
+Let's take the mean and standard deviation of the `mpg_vec` we just extracted from the `mtcars` data frame: 
+
+```{R}
+
+mean(mpg_vec)
+
+sd(mpg_vec)
+
+
+
+```
+We could do that in one step by extracting the column `mpg` directly from the dataframe: 
+
+```{r}
+
+mean(data$mpg)
+
+```
+
+We can make our own functions, too: 
+
+```{r}
+
+add_3 <- function(x) { # make a function called add 3, a function of x
+  a <- x + 3  # add 3 to x, save as a
+  return(a) # return a
+  
+}
+
+# Let's try it
+a_vec <- c(2,3,4) # Sample Vector
+
+# Add 3
+add_3(a_vec)
+
+
+```
+
+
+# Plotting
+
+Its often useful to visualize our data.  We can do so using different functions in R. For example, let's make a histogram of miles per gallon:
+
+```{r}
+
+
+hist(data$mpg, 
+     main = "Histogram of MPG",
+     xlab = "Miles/Gallon")
+
+
+```
+
+Note that we added two the arguments to the `hist()` function: 1) `main = "Histogram of MPG"` to add a title and 2) `xlab =  "Miles/Gallon"` to label the x-axis.
+
+# Packages 
+
+R has many user-written packages that can help us with cleaning data, running analysis, and the presenting results. By way of example, we'll use the `huxtable` package to make a simple table of summary statistics for miles/gallon.
+
+First, you'll need to install the huxtable package (if you haven't already). You can do this by copying and pasting `install.packages("huxtable")` in the console, then running that line. 
+
+```{r warning=F}
+
+library(huxtable)
+
+mpg_stats <- hux(
+  c("Mean", "Min", "Max"), # Labels
+  c(mean(data$mpg), min(data$mpg), max(data$mpg)) #Mean, minimum, and max values
+  )
+
+caption(mpg_stats) <- "Summary Statistics for Miles/Gallon" # Label the table
+
+mpg_stats
+
+
+```
+
+
+# Getting Help
+
+You can type `?function()` to get documentation for a  function. For instance, typing `?hist()` will open the documentation for the histogram function.
+
+In addition, you can usually find help online. I often start by simply googling the function and the issue. You will often find helpful solutions on [Stack Overflow](https://stackoverflow.com/). It is also very useful to look for vignettes for particular packages you are using. For example, here is a [vingette](https://rdrr.io/cran/huxtable/f/vignettes/huxtable.Rmd) for the `huxtable` package we used above. 
+
+

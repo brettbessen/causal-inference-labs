@@ -1,0 +1,220 @@
+---
+title: "Formatting and Exporting Your Results"
+output:
+  pdf_document: default
+  html_notebook: default
+  html_document:
+    df_print: paged
+  word_document: default
+---
+
+This lab covers printing legible results in an R notebook as well as exporting them to word. 
+
+General tips: 
+
+* When you export to a word document (or another file type) the result is *saved to your current working directory by default.*
+* Include clear labels for the coefficients in your regression tables. Do not submit tables with the variable names used in R.   
+
+
+```{r}
+
+# Packages 
+library(pacman)
+
+p_load(poliscidata, # example data 
+       huxtable,  # nice tables
+       flextable, # export to tables to word
+       tidyverse, # data manipulation
+       ggplot2, # plotting
+       texreg) # regression tables to word 
+
+# Load Some Example Data
+dat <- poliscidata::world
+
+```
+
+# Table of Descriptive Statistics 
+
+`huxtable` does a nice job of printing descriptive statistics in an R notebook.
+
+```{r}
+
+# Table of Means by Region
+desc_table <- dat |> 
+  group_by(regionun) |> 
+  summarise(mean_literacy = mean(literacy, na.rm = T), 
+            sd_literacy = sd(literacy, na.rm = T))
+
+# Add Nice Column Labels 
+colnames(desc_table) <- c("Region", "Mean Literacy", "SD Literacy")
+
+# Use Huxtable to Format
+pretty_table <- huxtable(desc_table)
+
+# We get a Clean Table when we Knit
+pretty_table
+
+```
+
+## Save Table to Word
+
+We´ll use the `flextable` package:
+
+```{r}
+
+# Round Numeric Columns
+# It's easier to do this in the dataframe
+desc_table <- desc_table |> 
+  mutate(across(where(is.numeric), ~ round(.x, 2)))
+
+# Make it a flextable
+my_flex_table <- flextable(desc_table)
+
+# Save to Word
+save_as_docx(my_flex_table, path = "descriptives.docx")
+
+```
+
+
+# Regression Tables 
+
+Run some models predicting level of democracy:
+
+```{r}
+
+model1 <-  lm(dem_score14 ~ literacy, dat)
+
+model2 <-  lm(dem_score14 ~ literacy + gini10, dat)
+
+model3<-  lm(dem_score14 ~ literacy + gini10 + pop_urban, dat)
+
+
+```
+
+## Print a Basic Regression Table
+
+We will use `screenreg` from the `texreg` package. 
+
+```{r}
+
+# Save Models to a List
+models <- list(model1, model2, model3)
+
+# Print as a huxtable
+screenreg(models)
+
+
+```
+
+
+That table is still not very good -- don't submit anything like that. Let's label the coefficients and print:
+
+```{r}
+
+# Print the Models
+screenreg(models,
+        # Name the coefficients
+        custom.coef.map = list("(Intercept)" = "Intercept",
+                              "literacy" = "Literacy Rate",
+                              "gini10"= "Gini Index",
+                              "pop_urban" = "% Urban Population"))
+
+
+```
+
+We can also use `huxreg` in the `huxtable` package. This prints a nice table in our markdown document.
+
+```{r}
+
+huxreg(models,
+       coefs = c("Intercept" = "(Intercept)",
+                 "Literacy" = "literacy",
+                 "Gini Index" = "gini10",
+                 "% Urban Pop" = "pop_urban"))
+
+
+```
+
+
+
+## Export Regression Table to Word
+
+We'll use the `wordreg` function in the `texreg` package:
+
+
+```{r}
+
+summary(model1)
+
+# Print the Models
+wordreg(models,
+        file = "my_models.docx",
+        # Name the coefficients
+        custom.coef.map = list("(Intercept)" = "Intercept",
+                              "literacy" = "Literacy Rate",
+                              "gini10"= "Gini Index",
+                              "pop_urban" = "% Urban Population"),
+        )
+
+
+```
+
+# Using Latex 
+
+* Latex is a typesetting program useful for presenting scientific papers in clean. format 
+* `texreg` can format regression tables for Latex. 
+* Feel free to ignore if you have no interest in Latex. 
+
+
+```{r}
+
+# Print the Models
+texreg(models,
+        file = "my_models.txt",
+        # Name the coefficients
+        custom.coef.map = list("(Intercept)" = "Intercept",
+                              "literacy" = "Literacy Rate",
+                              "gini10"= "Gini Index",
+                              "pop_urban" = "% Urban Population"),
+       # Nicer alignment of decimals
+       dcolumn = T,
+       #Caption 
+       caption = "Models of democratic quality.",
+       # Label for cross-referencing in latex
+       label = "tab_dem_models"
+        )
+
+
+
+
+```
+
+This code save the table as a text file, you can then easily paste your table in a Latex document. Note that you need to add `\usepackage{dcolumn}` to the preamble of your document. 
+
+# Saving a Figure
+
+```{r}
+
+# Make a Histogram of Democratic Quality
+ggplot(dat, aes(x = dem_score14)) +
+  geom_histogram(binwidth = 1, color = "black", fill = "lightblue") +
+  labs(x = "Democracy Score", y = "Number of Countries",
+       title = "Distribution of Democratic Quality (2014)",
+       caption = "Data from Economist Intelligence Unit") +
+  theme_classic()
+
+# Ggsave Will save the last plot you printed
+ggsave(filename = "my_plot.png",
+       width = 6,
+       height = 8)
+
+
+
+
+```
+
+
+
+
+
+

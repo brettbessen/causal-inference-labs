@@ -1,0 +1,33 @@
+state,state_abbr,pct_morena_2024,gdp_cap_usd_2018,poverty_rate_2012,literacy_rate_2010,urbanization_level_2020,voter_turnout_2018,governor_party_2019
+Aguascalientes,AGU,42,27126,45.5,95.4,Medium,60.1,PAN
+Baja California,BCN,65,23740,30.2,97.1,High,55.3,PAN
+Baja California Sur,BCS,58,32418,28.9,95.4,Medium,57.8,PAN
+Campeche,CAM,60,67233,46.1,93.3,Low,62,PRI
+Chiapas,CHP,71,7255,74.7,86.2,Low,65.4,MORENA
+Chihuahua,CHH,52,22787,29.1,97.1,Medium,59.1,PAN
+Ciudad De Mexico,CDMX,55,47924,28.5,97.8,High,67.5,MORENA
+Coahuila,COA,53,31665,31,97.1,Medium,61.2,PRI
+Colima,COL,54,21211,34.4,96.6,Medium,58.3,PRI
+Durango,DUR,57,16447,45.5,95.4,Medium,60,PAN
+Guanajuato,GUA,47,19063,47.6,93.8,Medium,63.4,PAN
+Guerrero,GRO,71,9810,69.7,83.3,Low,64.1,PRI
+Hidalgo,HID,67,14531,54.3,94.8,Medium,57.7,PRI
+Jalisco,JAL,44,22286,39.8,96.5,High,66.5,MC
+Mexico,MEX,60,12906,45.3,96.5,High,62.3,PRI
+Michoacan,MIC,54,13839,54.4,93.3,Low,60.9,PRD
+Morelos,MOR,63,14499,50.1,94.8,Medium,58.8,PES
+Nayarit,NAY,62,13896,45.5,95.4,Medium,59.5,PAN
+Nuevo Leon,NLE,44,37105,23.2,98.5,High,68,Independent
+Oaxaca,OAX,76,9996,61.9,86.2,Low,62.1,PRI
+Puebla,PUE,64,13890,64.5,94,Medium,61,PRI
+Queretaro,QUE,50,29229,36.9,96.9,High,59.6,PAN
+Quintana Roo,ROO,72,23996,38.8,95.4,High,63.2,PRD
+San Luis Potosi,SLP,60,20688,48.9,94.5,Medium,60.7,PRI
+Sinaloa,SIN,64,18574,37.8,95.4,Medium,62.8,PRI
+Sonora,SON,63,28495,35.3,96.6,Medium,61.4,PRI
+Tabasco,TAB,80,23325,53.4,93.3,Low,64.9,MORENA
+Tamaulipas,TAM,61,20651,35.3,96.6,Medium,59.8,PAN
+Tlaxcala,TLA,68,11053,54.4,94.8,Low,60.5,PRI
+Veracruz,VER,66,14200,52.6,90.5,Medium,63.7,MORENA
+Yucatan,YUC,59,17248,47.9,93.3,Medium,59.9,PAN
+Zacatecas,ZAC,50,14551,49.7,93.8,Medium,61.1,PRI

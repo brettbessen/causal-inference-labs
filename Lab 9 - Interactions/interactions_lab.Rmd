@@ -1,0 +1,265 @@
+---
+output:
+  pdf_document: default
+  html_document: default
+---
+
+# Load packages and data
+
+We'll use the American National Election Study (ANES) data here.
+
+```{r, warning=FALSE, message=FALSE}
+
+library(tidyverse)
+library(marginaleffects)
+library(stargazer)
+library(ggpubr)
+
+dat <-  read.csv("anes_clean.csv")
+
+```
+
+
+# Modeling Feeling Towards Biden
+
+
+## Interacting two Dichotomous Variables 
+
+We'll first interact party id and 2016 vote choice.  We are asking, "Does of the effect of past vote choice depend on party id (or vice versa)?"
+
+
+```{r}
+
+# Recode 2016 vote
+dat <- dat %>% 
+  mutate(vote16 = na_if(vote2016, "NA"))
+
+# Additive Model
+a1 <- lm(ft_biden ~  vote2016 + pid2, data = dat)
+
+# Interactive Model
+a2 <- lm(ft_biden ~ vote2016 * pid2, data = dat)
+
+stargazer(a1, a2, type = "text", digits = 2)
+
+```
+
+Plot the marginal effects using the *marginaleffects* package:
+
+```{r}
+
+# Get comparisons (effects) and confidence intervals
+mes <- avg_comparisons(a2, variables = list(vote2016 = c("Clinton","Trump")),
+                by = "pid2")
+
+# display the estimates
+mes
+
+# plot
+ggplot(mes, aes(x = pid2, y = estimate, ymin = conf.low, ymax = conf.high)) +
+  geom_pointrange() +
+  labs(y = "Estimated Effect of Trump Vote (2016)", 
+       x = "Party ID", 
+       title = "Effect on Biden Feeling Thermometer") +
+  theme_bw()
+
+```
+
+
+## Interacting a dichotomous and continous variable
+
+We'll look at the relationship between ideology (continuous) and feelings toward Biden conditional on party id (dichotomous). 
+
+```{r}
+
+dat$pid2 <- factor(dat$pid2)
+
+# no interaction
+m1 <-  lm(ft_biden ~ lr_ideology + pid2, dat)
+
+# add the interaction
+m2 <- lm(ft_biden ~ lr_ideology * pid2, dat)
+
+```
+
+Print out the model results:
+
+```{r}
+
+stargazer(m1, m2, type = "text", digits = 2)
+
+# get model to word
+
+# stargazer(m1, m2, 
+#           digits = 2, 
+#           type = "html", 
+#           out = "tab1.htm")
+```
+
+
+Now, we'll plot predicted probabilities from each model using `plot_predictions` from the `marginaleffects` package.
+
+
+Model 1, no interaction:
+
+```{r}
+
+# simple plot
+plot_predictions(m1, condition = c("lr_ideology", "pid2")) 
+
+# make it nicer
+plot_predictions(m1, condition = c("lr_ideology", "pid2")) +
+  labs(x = "LR Ideology", y = "Feeling Toward Biden") +
+  theme_minimal() +
+  theme(legend.title = element_blank())
+```
+
+Model 2, includes the interaction between ideology and party id:
+
+```{r}
+
+
+plot_predictions(m2, condition = c("lr_ideology", "pid2")) +
+  labs(x = "LR Ideology", y = "Feeling Toward Biden") +
+  theme_minimal() +
+  theme(legend.title = element_blank()) 
+
+
+```
+
+## Interaction between two continous variables 
+
+Here, we'll interact ideology with feeling toward democrats (both continous variable).
+
+```{r}
+m3 <- lm(ft_biden ~ lr_ideology + ft_democrat, dat)
+
+m4 <- lm(ft_biden ~ lr_ideology * ft_democrat, dat)
+
+stargazer(m3, m4, type = "text", digits = 2)
+
+# out to word
+# stargazer(m3, m4, 
+#           digits = 2, 
+#           type = "html", 
+#           out = "tab2.htm")
+```
+
+The best way to interpret an interaction between two continous variables is usually to plot the marginal effects. We'll use the `plot_slopes` function from the `marginaleffects` package.
+
+```{r}
+
+# plot marginal effects
+plot_slopes(m4, variables = "lr_ideology", condition = "ft_democrat")
+
+# clean up our plot
+plot_slopes(m4, variables = "lr_ideology", condition = "ft_democrat") +
+  labs(x = "Feeling Toward Democrats", y = "Estimated Effect of Ideology", 
+       title = "Effect of Ideology on Feeling Towards Biden") +
+  theme_minimal()
+
+
+```
+
+# Interactions in Experiments 
+
+```{r}
+
+library(experimentr)
+
+easton_dat <- experimentr::easton
+
+
+```
+
+
+We'll use data from an experiment on dating across party lines. Respondents are shown a dating profile where the profile is a Democrat or Republican, then asked to rate that profiles attractiveness. 
+
+Let's code a variable indicating if the respondents' partisanship matched the dating profiles' partisanship.
+
+```{r}
+
+easton_dat <- easton_dat |> 
+  mutate(
+    
+        # PID match if profile PID equals respondent PID
+        matching_pid = if_else(treatment_republican_profile == republican, "PID Match",
+                                "PID Mismatch" ),
+    
+        # Make that variable a factor
+        matching_pid = factor(matching_pid, levels = c("PID Mismatch", "PID Match")),
+    
+        # Recode the Male/Female Variable
+        male_fac = if_else(male == 1, "male", "female")
+         
+         )
+
+
+```
+
+
+```{r}
+
+m1 <- lm(attractiveness_score ~ matching_pid, easton_dat)
+
+stargazer(m1, type = "text", digits = 2)
+
+# out to word
+# stargazer(m1,
+#           digits = 2,
+#           type = "html",
+#           out = "tab2.htm")
+
+
+```
+
+People with profiles with matching party identities are rated as more attractive. But is this effect larger for men or women.  We need an interaction to test this:
+
+```{r}
+
+m2 <- lm(attractiveness_score ~ matching_pid * male_fac, easton_dat)
+
+stargazer(m1, m2, type = "text", digits = 2)
+
+# out to word
+# stargazer(m1, m2,
+#           digits = 2,
+#           type = "html",
+#           out = "tab3.htm")
+
+
+```
+
+The effect of matched partisanship is 3.77 points larger among men than among women, but this difference is not statistically significant. Let's plot:
+
+```{r}
+
+plot_predictions(m2, condition = c("matching_pid", "male_fac")) +
+  labs(x = "Partisan Match/Mismatch", y = "Attractiveness (0 - 100)") +
+  theme_pubr() +
+  theme(legend.title = element_blank()) 
+
+
+```
+
+We can also get the effect of matching by gender with the `avg_comparisons` function:
+
+```{r}
+
+# Effect of matching pid by gender:
+avg_comparisons(m2, variables = "matching_pid", by = "male_fac")
+
+# Significance test for difference in effects 
+avg_comparisons(m2, variables = "matching_pid", by = "male_fac", 
+                hypothesis = "pairwise")
+
+
+```
+
+
+
+
+
+
+
+

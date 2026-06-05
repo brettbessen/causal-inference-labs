@@ -1,0 +1,160 @@
+---
+title: "Regression Modeling, Part 1"
+output:
+  pdf_document: default
+  html_document:
+    df_print: paged
+  word_document: default
+---
+
+
+# Packages
+
+```{r, warning=F, message=F}
+
+library(ggplot2)
+library(tidyverse)
+library(dotwhisker)
+library(huxtable)
+library(stargazer)
+
+
+```
+
+# Load our data
+
+First, load our data. We'll then transform our dependent variable from a proportion to a percentage.
+
+```{r}
+
+
+# Load our data 
+load("states_mask.Rdata") 
+summary(states$wear.mask)
+states$wear.mask <- states$wear.mask * 100 # percent mask wearing
+
+
+```
+
+
+# Bivariate Regression
+
+- Our *independent variable* is the percentage of individuals who identify as democrats in each state (in 2010).
+- Our *dependent variable* is the percentage of individuals who say they "frequently" or "always" wear a mask when they expect to be within 6 feet of others.  
+
+```{r}
+
+#Scatter plot
+ggplot(states, aes(democrat, wear.mask)) +
+  geom_text(aes(label = st)) +
+  labs(x = "% democrat", y = "% willing to wear mask") + 
+  theme_minimal()
+
+#####BIVARIATE MODEL#######################
+
+#Estimate our model
+m1 <- lm(wear.mask ~ democrat, data = states)
+
+#Look at the results
+huxreg(m1, number_format = "%.2f", 
+       coefs = c("Intercept" = "(Intercept)",
+                 "% Democrat" = "democrat"),
+       statistics = c(N = "nobs", R2 = "r.squared"))
+```
+
+The coefficient on percent democrat is the 0.93. This means that a one percentage point increase in the percentage of democrats is associated with a 0.93 point increase in the percentage of individuals who "frequently" or "always" wear a mask around others. The p-value associated with that estimate is less than 0.001. The p-value indicates the probability of getting an estimate at least this large if the null hypothesis (that the estimate is equal to zero) were true.  
+
+
+In bivariate regression, the coefficient corresponds with the slope of the line shown below:
+
+```{r}
+#Plot our line of best fit with ggplot
+ggplot(states, aes(democrat, wear.mask)) +
+  geom_text(aes(label = st)) +
+  geom_smooth(method = "lm", se = F) +
+  labs(x = "% democrat", y = "% willing to wear mask") + 
+  theme_minimal()
+
+```
+
+
+## Ordinary least squares
+
+We fit the line by minimizing the sum of the squared residuals, hence *ordinary least squares*.  The residuals are the the difference between the model predictions (the blue line in the figure above) and the observed values (indicated by the state abbreviations).  
+
+```{r}
+#Grab the residuals and predicted values
+states$predicted <- predict(m1)   
+states$residuals <- residuals(m1)
+
+#Look at our residuals and predictions
+states %>% 
+  select(st, wear.mask, predicted, residuals) %>% 
+  head()
+
+#Plot our residuals
+ggplot(states, aes(democrat, wear.mask)) +
+  geom_text(aes(label = st)) +
+  geom_smooth(method = "lm", se = F) +
+  geom_segment(aes(xend = democrat, yend = predicted), linetype = "dashed", color = "red") +
+  labs(x = "% democrat", y = "% willing to wear mask") + 
+  theme_minimal()
+
+```
+
+In the plot above, the red dashed lines are the residuals. 
+
+
+# Multiple Regression
+
+The estimate on percent democrat may be confounded by some other variable. For instance, there may be more democrats in more urban states, and individuals in such states might also be more likely to wear masks. Let's estimate a multiple regression model where we control for population and population density.  
+
+
+```{r}
+
+# Let's take the log of population 
+states$ln_pop <- log(states$poptotal)
+
+#####MULTIVARIATE MODEL############
+
+m2 <- lm(wear.mask ~ democrat + ln_pop +  density, data = states)
+
+# Regression table
+huxreg(m1, m2,
+       number_format = "%.2f", 
+       coefs = c("% Democrat" = "democrat",
+                 "Ln Population" = "ln_pop",
+                 "Pop Density" = "density"),
+        statistics = c(N = "nobs", R2 = "r.squared")) 
+```
+
+Note that the estimate on percent democrat is attenuated (it becomes smaller) with the inclusion of our control variables. Meanwhile, the estimate on population density is positive and statistically significant at p < .001. The estimate indicates that an increase of one individual (per square mile) is associated with a .02 percentage point increase in the percentage of people who frequently or always wear a mask.  
+
+
+##Dot and Whisker Plot 
+
+One way to visualize regression estimates is with a dot and whisker plot:
+
+
+
+```{r}
+
+#Dot and whisker plot of M2
+dot_whisk <- dwplot(m2)
+
+dot_whisk + 
+  scale_y_discrete(labels = c("Pop. Density", "Ln Population", "% Democrat")) +
+  geom_vline(xintercept = 0, linetype = "dashed") +
+  theme_minimal() +
+  theme(legend.position = "none")
+
+
+
+ 
+```
+
+Here, the lines indicate 95% confidence intervals and the points indicate the coefficient estimates (sometimes called point estimates.) Points that are to the right of zero are positively associated with percent mask wearing.  Coefficient estimates with 95% confidence intervals crossing zero are not statistically significant (at the conventional level of 0.05).
+
+
+
+

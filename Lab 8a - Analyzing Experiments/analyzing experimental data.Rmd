@@ -1,0 +1,196 @@
+---
+title: "Analyzing Experimental Data"
+output:
+  html_document:
+    df_print: paged
+  pdf_document: default
+---
+
+We'll be working with data from Bacells et al: 
+
+- Balcells, L., Palanza, V., & Voytas, E. (2022). Do transitional justice museums persuade visitors? Evidence from a field experiment. The Journal of Politics, 84(1), 496-510
+
+First, let's load some packages and the dataset:
+
+# Load Packages and Data
+
+```{r, warning=F, message=F}
+#packages
+library(tidyverse)
+library(ggplot2)
+library(knitr)
+library(texreg)
+library(marginaleffects)
+
+# load the data
+load("all.Rdata")
+
+```
+
+
+# Main Variables 
+
+We'll look at the effect of the *treatment* (visting the Museo de la Memoria) on *satisfaction with democracy*. Let's look at our main variables: 
+
+## Treatment
+
+```{r}
+
+table(all$treat)  
+
+```
+
+## Satisfaction with Democracy
+
+```{r}
+
+table(all$democracy) # satisfaction with democracy, higher = more satisfied
+
+```
+
+
+# Estimate Treatment Effects 
+
+
+## T-Test
+
+
+We can conduct a t-test to see if there is a significant effect of the treatment (attending the museum) on satisfaction with democracy: 
+
+```{r}
+
+t_test <- t.test(democracy ~ treat, data = all)
+
+print(t_test, digits = 4)
+
+```
+
+The t-test indicates a significant difference in means (p < .05); individuals in the treatment group are, on average, 0.15 units higher on the 4-point measure of satisfaction with democracy. Thus, our estimate of the *average treatment effect* is 0.15.
+
+## Regression on the Treatment Variable
+
+We'll specify a simple model where satisfaction with democracy is the dependent variable and our treatment indicator is the only independent variable:
+
+```{r}
+
+
+# run our model
+fit1 <- lm(democracy ~ treat, data = all)
+
+#print the results
+screenreg(fit1)
+
+```
+
+Note that the estimates are identical to those from the t-test. The coefficient on `treat` gives the average effect of the treatment (attending the museum). The constant gives average satisfaction with democracy in the control group. 
+
+
+## Control for Pre-Treatment Satisfaction with Democracy 
+
+We can control for a pre-treatment measure of satisfaction with democracy to get more precise estimates.
+
+```{r}
+
+# model
+fit2 <- lm(democracy ~ treat + pre_democracy, data = all)
+
+screenreg(list(fit1, fit2))
+
+```
+
+
+We get similar results -- a treatment effect of around 0.14 -- when we control for satisfaction with democracy before students were assigned to treatment or control groups. The coefficient on the treatment variable in Model 2 indicates the *change* in satisfaction with democracy caused by assignment to treatment. Notice that the standard error on the treatment variable is slightly smaller in Model 2 than in Model 1; controlling for pre-treatment satisfaction with democracy gives us a more precise estimate.
+
+## Change in Satisfaction with Democracy as the DV
+
+Another approach is to construct a measure of change in satisfaction with democracy and use that measure as the dependent variable.  Our measure of change in satisfaction with democracy is simply: post-treatment satisfaction with democracy minus pre-treatment satisfaction with democracy.
+
+```{r}
+
+# change in satisfaction with democracy
+all$change_democracy <- all$democracy - all$pre_democracy
+
+summary(all$change_democracy)
+
+# now use that as the dependent variable
+fit3 <- lm(change_democracy ~ treat, data = all)
+
+
+screenreg(list(fit1, fit2, fit3))
+
+```
+
+Model 3 uses the measure of change in satisfaction with democracy as the dependent variable. Attending the museum increases the change in satisfaction with democracy by 0.13 units relative to the control group. Note that the constant gives us the average change in satisfaction with democracy among the control group:
+
+
+```{r}
+
+# mean change in satisfaction with democracy by treatment assignment:
+all %>% 
+  group_by(treat) %>% 
+  summarise("mean change_democracy" = mean(change_democracy, na.rm = T)) %>% 
+  kable(digits = 3)
+  
+
+```
+
+Thus, satisfaction with democracy increased in both the treatment and control groups. But the increase in satisfaction with democracy was significantly larger (by 0.13 units) among the treatment group. 
+
+## Adding covariates
+
+We may want to add covariates to our model. Just like controlling for pre-treatment satisfaction with democracy, adding covariates may give us a more precise estimate of the treatment effect (i.e., a smaller standard error on our estimate). Note that you should only include covariates that are measured pre-treatment.
+
+Let's add covariates corresponding to ideology and gender:
+
+```{r}
+
+# recode gender
+all$gender <- NA
+all$gender[all$base_gender==1] <-  "male"
+all$gender[all$base_gender==2] <-  "female"
+
+# Run our model
+fit4 <- lm(democracy ~ treat + pre_democracy + pre_ideology_1 + gender, data =  all)
+
+screenreg(fit4)
+
+```
+
+
+Our estimate of the treatment effect and its standard error doesn't change much here, likely because pre-treatment satisfaction with democracy explains so much of the variation in post-treatment satisfaction with democracy. 
+
+# Visualization 
+
+Lastly, we can plot the model predictions:
+
+```{r}
+
+# Recode treatment variable for clearer labels
+all$treatment <- if_else(all$treat==0, "Control Group", "Visited Museum")
+all$treatment <- as_factor(all$treatment)
+
+#Re-run our model 
+fit1 <- lm(democracy ~ treatment, data = all)
+
+#use marginal effects package to plot
+plot_predictions(fit1, condition = "treatment") +
+  labs(x = "Treatment Assignment", 
+       y = "Mean Satisfaction with Democracy",
+       title = "Museo De la Memoria Visits Increase Satisfaction with Democracy")  +
+  theme_minimal()
+
+```
+
+
+
+
+
+
+
+
+
+
+
+
+
+

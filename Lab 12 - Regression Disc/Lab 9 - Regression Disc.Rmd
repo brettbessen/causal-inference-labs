@@ -1,0 +1,145 @@
+---
+title: "R Notebook"
+output:
+  html_document:
+    df_print: paged
+  html_notebook: default
+  pdf_document: default
+---
+
+This lab is adopted from: 
+
+* Huntington-Klein, Nick. The effect: An introduction to research design and causality. CRC Press, 2021.
+* Manacorda, M., Miguel, E., & Vigorito, A. (2011). Government transfers and political support.
+
+
+```{r, message=F, warning=F}
+library(causaldata)
+library(tidyverse)
+library(ggpubr)
+library(modelsummary)
+library(ggeffects)
+library(rdrobust)
+library(texreg)
+
+
+# set seed for the sample below
+set.seed(102048)
+
+```
+
+# Plots 
+
+## Plot Sample of Observations 
+
+```{r}
+
+# Data from Manacorda et al
+gt <- causaldata::gov_transfers
+
+# Take a sample to avoid overplotting
+gt_sample <- sample_n(gt, 500)
+
+# Label those who where eligible
+gt_sample  <- gt_sample %>% 
+  mutate(Eligible = case_match(Participation,
+                               1 ~ "Yes", 
+                               0 ~ "No"))
+
+# Make it a factor variable
+gt_sample$Eligible <- factor(gt_sample$Eligible, 
+                             levels = c("Yes", "No"))
+  
+# Plot
+ggplot(gt_sample, aes(Income_Centered, Support, color = Eligible)) +
+  geom_jitter() +
+  geom_smooth(method = lm, se = F) +
+  labs(x = "Income", title = "PANES Eligiblity and Gov. Support") +
+  theme_pubr()
+
+#ggsave(height = 6, width = 8, filename = "plot1.png")
+
+
+```
+
+
+## Plot Binned Means 
+
+```{r}
+
+# Use cut() to create bins, using breaks to make sure it breaks at 0
+# (-15:15)*.02/15 gives 15 breaks from -.02 to .02
+binned <- gt %>%
+    mutate(Inc_Bins = cut(Income_Centered,
+           breaks = (-15:15)*(.02/15))) %>%
+    group_by(Inc_Bins) %>%
+    summarize(Support = mean(Support),
+    Income = mean(Income_Centered))
+# Taking the mean of Income lets us plot data roughly at the bin midpoints
+
+ggplot(binned, aes(x = Income, y = Support)) + 
+    geom_line() + 
+    # Add a cutoff line
+    geom_vline(aes(xintercept = 0), linetype = 'dashed')
+
+
+
+```
+
+
+# Run Our Regression Discontinuity 
+
+Code from The Effect, Chapter 20. 
+
+```{r}
+
+# Linear term and a squared term with "treated" interactions
+m <- lm(Support ~ Income_Centered*Participation +
+       I(Income_Centered^2)*Participation, data = gt)
+
+
+# Add a triangular kernel weight
+kweight <- function(x) {
+    # To start at a weight of 0 at x = 0, and impose a bandwidth of .01, 
+    # we need a "slope" of -1/.01 = 100, 
+    # and to go in either direction use the absolute value
+    w <- 1 - 100*abs(x)
+    # if further away than .01, the weight is 0, not negative
+    w <- ifelse(w < 0, 0, w)
+    return(w)
+}
+
+# Run the same model but with the weight
+mw <- lm(Support ~ Income_Centered*Participation, data = gt,
+         weights = kweight(Income_Centered))
+
+# See the results with heteroskedasticity-robust SEs
+msummary(list('Quadratic' = m, 'Linear with Kernel Weight' = mw),
+    stars = c('*' = .1, '**' = .05, '***' = .01),
+    vcov = 'robust')
+
+
+# Results to word
+msummary(list('Quadratic' = m, 'Linear with Kernel Weight' = mw),
+    stars = c('*' = .1, '**' = .05, '***' = .01),
+    vcov = 'robust',
+    fmt = fmt_decimal(digits = 2, pdigits = 2),
+    output = "models.docx", 
+    )
+
+
+```
+
+We can also use the `rdrobust` package:
+
+```{r}
+
+rd_est <- rdrobust(y = gt$Support, x = gt$Income_Centered, c = 0)
+summary(rd_est)
+
+rdplot(y = gt$Support, x = gt$Income_Centered, c = 0)
+
+```
+
+
+

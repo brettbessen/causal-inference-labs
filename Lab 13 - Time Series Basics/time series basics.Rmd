@@ -1,0 +1,153 @@
+---
+title: "Time Series Basics"
+output: html_notebook
+---
+
+# Set up
+
+Run the following code *in your console* to install the vdem data package:
+
+```{r}
+# First, you need to have the devtools package installed
+#install.packages("devtools")
+
+# now, install the vdemdata package directly from GitHub
+#devtools::install_github("vdeminstitute/vdemdata")
+```
+
+Packages:
+
+```{r}
+
+library(pacman)
+
+p_load(tidyverse, vdemdata, texreg, betareg)
+
+```
+
+# Clean Some Time Series Data
+
+```{r}
+
+vdem <- vdemdata::vdem #vdem data
+codebook <- vdemdata::codebook # codebook
+
+mexico_series <- vdem |> 
+  # just grab mexico after 1950
+  filter(country_name == "Mexico" & year > 1950) |> 
+  # select variables
+  select(country_name, year,
+         democracy = v2x_polyarchy, 
+         gdp_cap = e_gdppc)
+
+```
+
+# Plot Democracy Index Over Time
+
+```{r}
+
+ggplot(mexico_series, aes(x = year, y = democracy)) +
+  geom_line() +
+  theme_minimal() +
+  scale_y_continuous(limits = c(0,1)) +
+  labs(title = "Polyarchy Index, Mexico, (1950-Present)")
+
+
+```
+
+# Simple Model of GDP/Capita and Democracy
+
+```{r}
+# use gdp/cap to predict democracy
+bad_lm <- lm(democracy ~ gdp_cap, mexico_series)
+
+screenreg(bad_lm)
+
+```
+
+Unsurprisingly, the estimate on GDP/Capita is positive. But this estimate is almost certainly biased. Why is that? 
+
+# Lag DV Model
+
+```{r}
+
+# create lag dv 
+mexico_series <- mexico_series |> 
+  mutate(lag_dem = lag(democracy),  # create lag
+         time_trend = row_number(), 
+         time_trend_sqr = time_trend^2) # create time trend
+
+# model with lag dv
+lag_mod <- lm(democracy ~ gdp_cap + lag_dem, mexico_series)
+
+# model with time trend 
+detrend_mod <- lm(democracy ~ gdp_cap + time_trend, mexico_series)
+
+screenreg(list(bad_lm, lag_mod, detrend_mod))
+
+```
+
+Once we add the lag dv, the coefficent on gdp per capita is near-zero and no longer significant. Why would that be the case? 
+
+What does the coefficient on the lag dv mean?
+
+# Effect of Fox Election
+
+What is the effect of Vicente Fox's (i.e., presidential turnover) election on how coders' scored Mexican democracy?  Check for this effect below!
+
+```{r}
+# One approach is to include a dummy code for 2000
+
+# code a dummy for year 2000
+mexico_series <- mexico_series |> 
+  mutate(year_2000 = if_else(year== 2000, 1, 0))
+
+# predict democracy based on it's trend and 2000 dummy variable
+fit_2000_shock <- lm(democracy ~ lag_dem + year_2000, mexico_series)
+
+screenreg(list(fit_2000_shock)) # 6 percentage point increase
+
+```
+
+An alternative approach is to compare model predictions using the pre-2000 data with the actual data.
+
+```{r}
+# 1st tag the pre-2000 data 
+mexico_series <- mexico_series |> 
+  mutate(pre_transition = if_else(year < 2000, 1, 0))
+
+# Predict democracy using pre-2000 data, based on it's lag and the trend
+trend_fit <- lm(democracy ~ lag_dem + time_trend, mexico_series)
+
+# Predictions based on pre-2000 data
+predicted_dem <- predict(trend_fit, mexico_series)
+
+# Merge prediction to original data 
+mexico_series <- cbind(mexico_series, predicted_dem)
+```
+
+
+```{r plot-pred-v-actual}
+
+# transform for plotting
+plot_dat <- mexico_series |> 
+  select(year, democracy, predicted_dem) |> # select vars
+  pivot_longer(cols = c(democracy, predicted_dem)) |>  # make data longer
+  mutate(
+    var = case_match(name,
+                     "democracy" ~ "actual", 
+                     "predicted_dem" ~ "counterfactual")
+         ) 
+
+# plot predicted versus actual
+ggplot(plot_dat, aes(x = year, y = value, color = var)) +
+  geom_line() + 
+  scale_x_continuous(limits = c(1997, 2000)) +
+  scale_y_continuous(limits = c(.5, .7)) +
+  theme_minimal()
+
+
+
+```
+
+

@@ -1,0 +1,189 @@
+---
+title: "Regression Part 2"
+output:
+  pdf_document: default
+  html_notebook: default
+  word_document: default
+  html_document:
+    df_print: paged
+---
+
+# Setup
+
+```{r, message=F, warning=F}
+
+library(haven)
+library(tidyverse)
+library(ggplot2)
+library(stargazer)
+library(ggeffects)
+library(ggpubr)
+library(directlabels)
+library(haven)
+library(texreg)
+
+#Load in our dataset
+anes <- read_csv("anes_clean.csv")
+
+```
+
+
+# Bivariate Model: Continous IV
+
+Let's look at the relationship between feelings toward the democratic party (`ft_democrat`) and feelings toward Biden (`ft_biden`).  First, we´ll visualize the relationship, treating feelings toward Biden as our dependent variable:
+
+```{r, message=FALSE, warning=FALSE}
+
+ggplot(anes, aes(x = ft_biden, y = ft_democrat)) +
+  geom_jitter(alpha = .2, height = 5, width = 5) +  # jitter the points
+  geom_smooth(method = "lm") +  # add line of best fit
+  labs(title = "Feeling Toward the Democratic Party and Feeling Toward Biden",
+       x = "Feeling Toward Democratic Party", 
+       y = "Feeling Toward Biden")+
+  theme_pubclean()
+
+
+```
+
+As we'd expect, there is postive relationship: Warmer feelings toward the democratic party are associated with warmer feelings toward Biden.
+
+Now, we'll run a bivariate regression.  Our dependent variable is feelings toward Biden and our only independent variable is feelings toward the Democratic party. We are treating both of these as continous variables.    
+
+```{r}
+
+# Estimate our model
+fit1 <- lm(ft_biden ~ ft_democrat, data = anes)
+
+# This will create a table we can open in word
+#stargazer(fit1, type = "html", out = "model1.htm", digits = 2)
+
+# Print a regression table
+stargazer(fit1, type = "text", digits = 2)
+
+```
+
+The coefficient on feeling toward democrats is positive and statistically significant (p < .01). The coefficient estimate indicates that a one-point increase on the democratic party feeling thermometer is associated with a 0.91 point increase on the Biden feeling thermometer.  The constant indicates the estimate of feelings toward Biden when feelings toward the democratic party is equal to zero.
+
+
+
+# Bivariate Model: Categorical IVs
+
+Now, let's estimate a regression model looking at the association between identifying with the democratic or republican party on feelings toward Biden.  We'll first use a dichotomous measure of party ID, where the categories are Democrat or Republican. Independents are treated as missing and dropped from the sample.
+
+```{r}
+anes$pid2 <- as_factor(anes$pid2) # make pid2 a factor
+anes$pid2 <- relevel(anes$pid2, ref = "Republican") #change the baseline to republican
+
+fit2 <- lm(ft_biden ~ pid2, data = anes)
+
+#stargazer(fit2, type = "html", out = "model2.htm", digits = 2)
+
+stargazer(fit2, type = "text", digits = 2)
+
+```
+
+We get the following estimates:
+
+$ft.biden = 18.79 + 58.99(democrat)$  
+
+The constant (18.8) indicates the predicted value of feelings toward Biden among Republicans. Democrats, on average, are 59 points higher than Republican on the Biden feeling thermometer. Our predicted value of feelings toward Biden among democrats is 77.78.
+
+
+Now, let's estimate the association between party identification and feelings toward Biden without dropping independents. 
+
+```{r}
+anes$pid <- as_factor(anes$pid)
+anes$pid <- relevel(anes$pid, ref = "Democrat") #change the baseline to independent
+
+fit3 <-  lm(ft_biden ~ pid, data = anes)
+stargazer(fit3, type = "text", digits = 2)
+
+#stargazer(fit3, type = "html", out = "model3.htm", digits = 2)
+
+
+
+```
+
+We now estimate the following: 
+
+$ft.biden =  48.84 + 28.94(Democrat) - 30.05(Republican)$
+
+Notice that the categories of party ID are dummy variables in our regression model. For instance, Democrat takes the value of 1 for Democrats and the value of 0 for Republicans and Independents. The constant 48.84 gives us the predicted value of feelings toward Biden *among Independents.* This is because we are left with Independents if we set Democrat and Republican to zero.
+
+
+# Model Predictions 
+
+We can plot model predictions using the `ggeffects` package: 
+
+```{r}
+
+preds <- ggpredict(fit3, ci.lvl = 0.99)  # predictions with 99% CIs
+preds <- as.data.frame(preds) #preds to a dataframe
+preds$pid <- fct_reorder(preds$pid.x, preds$pid.predicted) # reorder our factor for plotting
+
+ggplot(preds,) +
+  geom_pointrange(aes(x = pid, 
+                      y = pid.predicted, 
+                      ymin = pid.conf.low,
+                      ymax = pid.conf.high, 
+                      color = pid)) +
+  labs(title = "Feeling Toward Biden by Party ID",
+       x = "Party ID", y = "Mean Feeling Thermometer") +
+  theme_pubclean() +
+  theme(legend.position = "none")
+
+```
+
+
+# Continous and Categorical IVs 
+
+Lastly, we can combine categorical and continous indepdent variables. We'll add the variable, `lr_ideology` to the model. This is a measure of left-right ideology ranging from 1 (left) to 7 (right). We'll rescale this variable so it ranges from 0 (left) to 6 (right) to make our model slightly easier to interpret.
+
+```{r, warning=FALSE}
+
+anes$ideology <- anes$lr_ideology - 1 #rescale ideology 
+
+fit4 <- lm(ft_biden ~ pid + ideology, data = anes) # estimate our model
+
+#stargazer(fit4, type = "html", out = "model4.htm", digits = 2)
+stargazer(fit4, type = "text", digits = 2)
+
+
+```
+
+The coefficient on ideology now indicates the effect of ideology *while controlling for party identification.* The estimated coefficent on ideology indicates that a one-unit increase on the ideology measure (say, going from 1 to 2 on the 7-point scale) is associated with a 6.68 unit decrease on the Biden feeling thermometer. In other words, as moving to the right on the ideology measure is associated with more negative feelings toward Biden.
+
+We've gotten the following  model estimates: 
+
+$ft.biden = 68.95 -19.47(Republican) + 21.12(Democrat) - 6.68(ideology)$
+
+Note that we can now get predicted values for feelings toward Biden at any level ideology simply by plugging in values to the regression equation we've estimated. 
+
+# Model Predictions
+
+We'll plot our model prediction with using `ggeffects` and `ggplot`.
+
+```{r}
+
+
+preds2 <- ggpredict(fit4, terms = c("ideology", "pid")) 
+preds2 <- as.data.frame(preds2)
+
+ggplot(preds2, aes(x = x, y = predicted, fill = group, color = group)) +
+  geom_line() +
+  geom_ribbon(aes(ymin = conf.low, ymax = conf.high), alpha = .5, color = NA) +
+  scale_fill_manual(values = c("grey", "red", "blue")) +
+  scale_color_manual(values = c("grey", "red", "blue")) +
+   scale_x_continuous(limits = c(0,6.5), breaks = 0:6) +
+  geom_dl(aes(label = group), method = list(dl.trans(x = x + 0.2), "last.points", cex = 1, rot = 65)) +
+  labs(title = "Ideology, Partisanship, and Feeling Toward Biden",
+       y = "Feeling Toward Biden",
+       x = "Left-Right Ideology") +
+  theme_pubclean() + 
+  theme(legend.position = "none") 
+  
+
+```
+
+Note that the bands around each of the lines indicates 95% confidence intervals about our predictions. 
+

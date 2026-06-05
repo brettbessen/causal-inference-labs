@@ -1,0 +1,236 @@
+---
+title: "Bivariate Hypothesis Testing"
+output:
+  html_document:
+    df_print: paged
+  html_notebook: default
+  pdf_document: default
+---
+
+# Setup
+
+## Packages
+
+```{r, warning=F, message=F}
+
+library(haven)
+library(tidyverse)
+library(ggplot2)
+library(knitr)
+library(carData)
+library(ggpubr)
+library(gapminder)
+
+
+```
+
+
+## Load data and recode
+
+We'll use data from the Latin American Public Opinion project for the first examples. 
+
+Load and recode some data:
+
+```{r, warning=F}
+
+# Load our dataset
+dat <- read_dta("Mexico LAPOP AmericasBarometer 2019 v1.0_W.dta")
+
+# Did you vote in the last presidential elections of 2018?
+dat$vb2 <- as.numeric(dat$vb2)
+dat$voted <- if_else(dat$vb2==1, "Voted", "Didn't Vote")
+dat$voted <- factor(dat$voted, levels = c("Voted", "Didn't Vote"))
+
+#Gender table
+dat$q1 <- as.numeric(dat$q1)
+dat$gender <- if_else(dat$q1==1, "Male", "Female")
+dat$gender <- factor(dat$gender, levels = c("Male", "Female"))
+
+# Up to what point do you trust political parties?
+dat$trust_parties <- as.numeric(dat$b21)
+
+
+```
+
+
+# Cross Tabulations 
+
+- Here we are looking for a relationship between two *categorical variables*. 
+- Is there a relationship between gender and turnout?
+- We are testing against the null hypothesis that there is no relationship between gender and turnout.
+
+```{r, warning=F}
+
+# Cross tabulation of vote by sex
+vote_by_gender <- table(dat$voted, dat$gender)
+kable(vote_by_gender, digits = 2, caption = "Turnout by sex.")
+
+# Column proportions 
+kable(proportions(vote_by_gender, 2), digits = 2, caption = "Turnout by sex. Cells are column proportions.") 
+
+# chi-squared test 
+summary(vote_by_gender) 
+
+```
+
+Our chi-squared test gives us a p-value less than 0.02, indicating a relationship between gender and turnout. Specifically, the p-value indicates the probability of observing this relationship between gender and turnout if there were in fact no relationship between the two. 
+
+# T-Test for Difference in Means 
+
+- Here, we'll see if there is a difference in trust in parties by gender.
+- Note that we are treating trust in parties as continuous.
+
+```{r, warning=F}
+
+# Look at mean trust by gender
+dat |>
+  group_by(gender) |>
+  summarise(
+    average_trust = mean(trust_parties, na.rm = T)
+    ) |> 
+  kable(digits = 2)
+
+# Run a t-test 
+t.test(trust_parties ~ gender, data = dat)
+
+
+```
+
+Our t-test gives us a p-value of 0.64.The p-value indicates the probability of observing a difference in trust  at least as large as the one observed if there were in fact no difference in trust.  Note that our p-value is quite large; we cannot reject the null hypothesis of no difference in mean trust in political parties.
+
+## Another T-test 
+ 
+ - Another t-test example using different data. Here, we are looking at data on hourly wages in Ontario, Canada in 1994.  We'll test to see if there are differences in the mean hourly wage by sex. 
+
+```{r}
+
+# Load the data from the carData package
+slid <- carData::SLID
+
+# Get rid of missing values
+slid_slim <- slid |>
+  select(wages, sex) |>
+  na.omit()
+
+# Plot it
+ggplot(slid_slim, aes(x = sex, y = wages)) +
+  geom_boxplot() +
+  labs(x = "Sex", y = "Hourly Wage",
+       title = "Wage by Gender, (Ontario 1994)") +
+  theme_pubclean()
+
+# T-test for difference in wages
+t.test(wages ~ sex, slid_slim)
+
+
+```
+The mean wage is 13.88 among female respondents and 17.22 among male respondents -- a difference in means of 3.33 Canadian dollars per hour. Our t-test gives use a large t-statistic (-13.9) and a small p-value (p < 0.001). We can reject the null hypothesis that there is no relationship between wage and sex. It is *very* unlikely that we would observe a difference in wages this large (in a sample of this size) due to random chance.  
+
+# T-Test by Hand 
+
+Look at a t-test in a small sample. Well look at difference in grades between students in two classes. 
+
+```{r}
+
+# Set seed for reproducibility
+set.seed(10342)
+
+# Generate sample data
+class <- rep(c("Class A", "Class B"), 15)
+
+# Assign grades with different means for each class
+grade <- 82 + (class == "Class A") * 4 + rnorm(n = 30, mean = 0, sd = 5) 
+
+# Create data frame
+class_dat <- data.frame(class, grade)
+
+# Subset grades for each class
+class_a_grades <- grade[class == "Class A"]
+class_b_grades <- grade[class == "Class B"]
+
+# Difference in means
+diff_means <- mean(class_a_grades) - mean(class_b_grades)
+
+# Standard Error
+n_A <- length(class_a_grades)
+n_B <- length(class_b_grades)
+
+# Compute sample variances
+s_A2 <- var(class_a_grades)
+s_B2 <- var(class_b_grades)
+
+# Compute pooled variance (s_p^2)
+s_p2 <- ((n_A - 1) * s_A2 + (n_B - 1) * s_B2) / (n_A + n_B - 2)
+
+# Compute standard error (SE)
+se <- sqrt(s_p2 * (1/n_A + 1/n_B))
+
+# Compute t-value
+t_value <- diff_means / se
+
+# Print t-value
+print(t_value)
+
+# Lower Critical value, lower tail of the t-distribution 
+qt(0.025, df = 28)
+
+# Upper Critical value, upper tail of the t-distribution
+qt(0.975, df = 28)
+
+# P-Value 
+2*(1 - pt(t_value, df = 28))
+
+# Perform t-test
+t_test_result <- t.test(grade ~ class, 
+                        data = class_dat,
+                        var.equal = T)
+
+
+```
+
+# Correlation 
+
+- We'll load in the gapminder data for correlations. 
+- Here we are looking at the correlation between GDP/capita and life expectancy in 2007. 
+
+```{r, warning=F}
+
+# Load and subset our data
+library(gapminder)
+gap_dat <- gapminder::gapminder
+
+gap_dat <- subset(gap_dat, year == 2007) # keep only 2007
+
+# Look at our data
+tibble(gap_dat) |>
+  head()
+
+
+# Simple plot
+plot(x = gap_dat$gdpPercap,
+     y = gap_dat$lifeExp, 
+     xlab = "GDP/Capita",
+     ylab = "Life Expectancy")
+
+
+# Correlation between gdp/capita and life expectancy 
+cor(gap_dat$gdpPercap, gap_dat$lifeExp)
+
+# Is the correlation statistically significant?
+cor.test(gap_dat$gdpPercap, gap_dat$lifeExp)
+
+
+```
+
+We find a positive correlation of R = 0.67, indicating that life expectancy tends to increases as gdp/capita increases.  The small p-value (p < .001) indicates that is very unlikely we would observe a relationship as strong as this if there were in fact no correlation between GDP/capita and life expectancy. (Note that the relationship is clearly non-linear in the plot, indicating we should likely transform GDP/capita. More on this later...)
+
+
+
+
+
+
+
+
+
+
+

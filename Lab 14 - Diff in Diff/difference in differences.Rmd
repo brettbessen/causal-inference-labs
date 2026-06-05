@@ -1,0 +1,127 @@
+---
+title: "Difference in Differences"
+output:
+  html_document:
+    df_print: paged
+editor_options:
+  chunk_output_type: console
+---
+
+Note for next time: need to add student ids and check out student fixed effects
+
+We'll look at the effect of a an educational program on students' social and emotional skills. Students in the treatment group received social and emotional learning skills workshops in their classes over the course of a semester. Students in the control group did not  have these workshops. 
+
+Importantly, teachers evaluated students social and emotional skills before and after the semester (for both the treatment and control groups.) This allows us to compare changes in social and emotional skills in the treated and the untreated group over the same time period. In other words, we can use difference in differences to estimate the treatment effect!  
+
+
+```{r setup}
+
+# packages
+library(pacman)
+p_load(tidyverse, knitr, broom, texreg, sandwich, 
+       lmtest)
+
+# load data
+sel_dat <- read.csv("sel_trial.csv") |> 
+  na.omit()
+
+# minor recode
+sel_dat <- sel_dat |> 
+  mutate(pre_post = case_match(pre_post, 
+                               "prescore" ~ "pre",
+                               "postscore" ~ "post"))
+
+
+```
+
+# Describe the Data 
+
+```{r}
+
+head(sel_dat)
+
+
+```
+
+- `condition`: student assigned to the program or the control 
+- `pre_post`: pre indicates before the semester, post indicates aftter the semester
+- `score`: score evaluating students social and emotional skills (based on 12 questions) 
+
+```{r}
+
+lapply(sel_dat, summary)
+
+```
+
+
+# Simple Diff in Diff by Hand
+
+```{r}
+
+# means by condition and time period
+means <- sel_dat |> 
+  # group by time and condition
+  group_by(pre_post, condition) |>
+  # take the means 
+  summarise(mean(score)) |> 
+  # arrange  
+  arrange(condition, pre_post) 
+
+# print the results
+print(means)
+
+# diff in diff = 
+#(treatment after - treatment before) - (control after - control before)
+
+diff_treat <- (3.49 - 3.08) # treated
+diff_control <- (3.08 - 2.95) # control 
+
+# diff in differences 
+diff_treat - diff_control
+
+```
+
+
+# Using Regression 
+
+Regression is a bit more convenient since it gives use standard errors and also allows us to include control variables (if needed). Here,  we estimate a model regressing `score` on `condition` $\times$ `pre_post`.
+
+```{r}
+
+# recode the time indicator so pre is the baseline
+sel_dat$pre_post <- relevel(
+  x = factor(sel_dat$pre_post), # make pre-post a factor
+  ref = "pre" # make pre the reference level
+  )
+
+# regress score on pre_post x condition
+diff_fit <- lm(score ~ pre_post * condition, sel_dat)
+
+# print the results
+screenreg(diff_fit)
+
+
+```
+
+The coefficient on the interaction term gives us the difference in differences. The difference in difference estimate of the effect of program is 0.29.
+
+
+## Add Clustered Standard Errors
+
+Technically, we should cluster the standard errors because the treatment is assigned to classrooms not to individual students. Let's cluster our standard errors on the teacher level:
+
+```{r}
+
+# cluster by teacher (using sandwich package)
+clustered <- vcovCL(diff_fit, cluster = ~teacher)
+
+# print
+screenreg(list(
+  "Standard SEs" = diff_fit, # regular standard errors 
+  "Clustered SEs" = coeftest(diff_fit, vcov = clustered) # clustered standard errors
+), )
+
+```
+
+
+

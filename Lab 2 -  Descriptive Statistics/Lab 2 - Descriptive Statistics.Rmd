@@ -1,0 +1,313 @@
+---
+title: "Lab 2 - Descriptive Statistics"
+output:
+  pdf_document: default
+  html_document:
+    df_print: paged
+---
+
+
+# Packages 
+
+```{r, warning=FALSE, message=FALSE}
+
+# Load packages we'll use
+library(pacman)
+
+p_load(haven, tidyverse, ggplot2, gapminder, ggpubr)
+
+```
+
+
+# Categorical Variables
+
+We'll work with survey data from the Latin American Public Opinion Project. These are data from a survey of ~1600 Mexican respondents, collected during 2023.  
+
+First, let's load the data:
+
+```{r}
+
+# Read in dta
+lapop <- read_dta("MEX_2023_LAPOP_AmericasBarometer_v1.0_w.dta")
+
+data <- lapop
+data$urban_rural <- NA
+data$urban_rural[data$ur==1] <- "Urban"
+data$urban_rural[data$ur==2] <- "Rural"
+
+
+```
+
+
+Now, let's look at a a question asking respondents what they think is the most important issue. You can see the original question (A4) in the survey questionnaire.
+
+## Top ten issues 
+
+```{r}
+
+# Make a factor variable
+lapop$problem <- as_factor(lapop$a4n)
+
+# We can make a simple table
+table(lapop$problem)
+
+# Now let's look at the number of respondents that selected each issue:
+lapop |>
+  group_by(problem) |> # group by problem
+  count() |>  # count of observations
+  arrange(desc(n)) |> # sort the observations by count
+  head(n = 10) #print the top ten issues 
+
+```
+
+
+## Proportion that selected each issue
+
+```{r}
+
+lapop |>
+  group_by(problem) |> # group by problem
+  count() |>  # count of observations
+  ungroup() |> # ungroup before calculating the proportion
+  mutate(prop = round(n/sum(n),2)) |> #calculate the proportion
+  arrange(desc(n)) |> # sort the observations by count
+  head(n = 10) #print the top ten issues 
+
+```
+
+
+## Bargraph of the top 10 issues 
+
+```{r}
+
+# Make a dataframe of the table we printed out above
+prop_dat <- lapop |>
+  group_by(problem) |> # group by problem
+  count() |>  # count of observations
+  ungroup() |> # ungroup before calculating the proportion
+  mutate(prop = round(n/sum(n),2)) |> #calculate the proportion
+  arrange(desc(n)) |> # sort the observations by count
+  head(n = 10) #print the top ten issues 
+
+
+# Plot with ggplot 
+ggplot(prop_dat, aes(x = problem, y = prop)) +
+  geom_bar(stat = "identity") 
+  
+  
+
+```
+
+That's pretty ugly. Let's shorten the problem names by recoding `problem`. We'll then order the bars by proportion of respondents using `fct_reorder()`, and add labels to our plot.
+
+```{r}
+
+# Recode to shorten some of the problem names
+prop_dat <- prop_dat |>
+  mutate(problem = case_match(problem,
+                          "Covid-19/ vacunas de coronavirus/la compra de vacunas/no hay suficientes vacunas" ~"Covid-19",
+                          "Falta de alimentos, inseguridad alimentaria, desnutrición" ~ "Falta de alimentos",
+                          "Educación, falta de educación, mala calidad de educación" ~ "Educación",
+                          "Problemas de servicios básicos" ~  "Servicios Básicos",
+                          .default = problem))
+
+
+# Reorder the problem variable by proportion of respondents
+prop_dat$problem <- fct_reorder(prop_dat$problem, prop_dat$prop)
+
+
+# Plot with ggplot
+ggplot(prop_dat, aes(x = problem, y = prop)) +
+  geom_bar(stat = "identity") +
+  labs(x = "",
+       y = "Prop. de Encuestados",
+       title = "Problema Más Grave, Mexico 2023") + # add labels 
+  theme_pubclean() +
+  theme(axis.text.x = element_text(angle = 45,  hjust=1))  #rotate x-axis labels
+
+
+```
+
+# Cross Tabulation 
+
+```{r}
+
+# Recode Gender
+lapop <- lapop |> 
+  mutate(gender = case_match(q1tc_r,
+                             1 ~ "Men", 
+                             2 ~ "Women"))
+
+# Recode Trust Community 
+lapop <- lapop |> 
+  mutate(trust_people = case_match(it1, 
+                                   1 ~ "Very Trustworthy",
+                                   2 ~ "Somewhat Trustworthy",
+                                   3 ~ "Not Very Trustworthy",
+                                   4 ~ "Not at all Trustworthy"))
+
+# Simple Table
+table(lapop$trust_people, lapop$gender)
+
+
+# Get Column Proportions
+round(prop.table(table(lapop$trust_people, lapop$gender), 2),2)
+
+lapop <- lapop |> 
+  mutate(trust_people_binary = case_match(it1, 
+                                   1:2 ~ "Trustworthy",
+                                   3:4 ~ "Not Trustworthy"))
+
+
+round(prop.table(table(lapop$trust_people_binary, lapop$gender), 2),2)
+
+
+
+```
+
+
+
+
+
+
+# Continous Variables 
+
+Here, we'll work with the `gapminder` data. We'll first subset the data so we only have observations for 2007.
+
+```{r}
+
+# grab the gapminder data
+country_dat <- gapminder::gapminder 
+
+# subset the data
+country_dat <- filter(country_dat, year == 2007)
+
+# look at the data 
+glimpse(country_dat)
+
+# look at the data with head
+head(country_dat)
+
+```
+
+## Simple Descriptives
+
+Let's get descriptive statistics for gdp/capita, i.e., `gdpPercap`.
+
+```{r}
+
+# Summary gives us a variety of descriptive statistics
+summary(country_dat$gdpPercap)
+
+# The standard deviation:
+sd(country_dat$gdpPercap)
+
+
+```
+
+# Boxplot of gdp/capita 
+
+```{r}
+
+ggplot(country_dat, aes(y = gdpPercap)) +
+  geom_boxplot() + 
+  theme_pubclean()
+
+
+```
+
+# Histogram of gdp/capita
+
+```{r}
+
+# Simple Histogram
+ggplot(country_dat, aes(x = gdpPercap)) +
+  geom_histogram(binwidth = 2000) +
+  theme_minimal()
+
+
+# Make it Nicer  
+ggplot(country_dat, aes(x = gdpPercap)) +
+  geom_histogram(binwidth = 2000, color = "white", fill = "steelblue", alpha = 0.8) +
+  theme_minimal() +
+  labs(title = "GDP Per Capita Distribution",
+       x = "GDP Per Capita",
+       y = "Count") +
+  theme(plot.title = element_text(hjust = 0.5, face = "bold", size = 14),
+        axis.title = element_text(size = 12))
+
+
+
+```
+
+
+
+## Means by group 
+
+We can easily look at means by group using dplyr. Let's look at average gdp/capita by continent.
+
+```{r}
+
+country_dat |>
+  group_by(continent) |>  # group by continent 
+  summarise(mean = mean(gdpPercap)) # we use summarize from dplyr
+
+
+```
+
+We can add the minimum, maximum, and standard deviation as follows: 
+
+```{r}
+
+country_dat |>
+  group_by(continent) |>  # group by continent 
+  summarise(
+    mean = mean(gdpPercap),  # mean
+    st_dev = sd(gdpPercap),  # standard deviation
+    min = min(gdpPercap),    # minimum value
+    max = max(gdpPercap)     # maximum value
+    ) |> 
+  mutate(across(where(is.double), ~round(.x,0)))
+
+```
+
+
+# Boxplots by group 
+
+```{r}
+
+ggplot(country_dat, aes(y = gdpPercap, x = continent, fill = continent)) +
+  geom_boxplot() + 
+  labs(title = "GDP Per Capita by Continent", 
+       y = "GDP/Capita",
+       x = "Continent") +
+  theme_pubclean()  +
+  theme(legend.position = "none")
+
+
+```
+
+
+# Bivariate Correlation 
+
+```{r}
+
+country_dat$ln_gdpPercap <-  log(country_dat$gdpPercap)
+
+ggplot(country_dat, aes(x = ln_gdpPercap, y = lifeExp, color = continent)) +
+  geom_point() +
+  labs(title = "GDP Per Capita and Life Expectancy", 
+       x = "Log GDP/Capita",
+       y = "Avg. Life Expectancy (Yrs)",
+       color = "") +
+  theme_pubclean()  +
+  theme(legend.position = "bottom")
+
+cov(country_dat$ln_gdpPercap, country_dat$lifeExp)
+cor(country_dat$ln_gdpPercap, country_dat$lifeExp)
+
+
+```
+
+
+

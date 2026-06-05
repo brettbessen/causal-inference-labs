@@ -1,0 +1,119 @@
+---
+title: "Lab 7 Regression Diagnostics"
+output: html_notebook
+---
+
+```{r}
+
+library(pacman)
+p_load(tidyverse, readr, texreg, car)
+
+# Read Mexican States Data
+mex_dat <-  read_csv("mexican_states_data.csv")
+
+
+```
+
+
+# Influential Cases
+
+Let's look at the relationship between the poverty rate (2012) and percentage votes for MORENA (2024). 
+
+```{r}
+
+ggplot(mex_dat, aes(x = poverty_rate_2012, y = pct_morena_2024)) +
+  geom_text(aes(label = state_abbr)) +
+  labs(x = "Poverty Rate (2012)", y = "Morena Vote Share (2024)") +
+  theme_minimal()
+
+```
+
+Fit a simple regression model:
+
+```{r}
+
+mod1 <- lm(pct_morena_2024 ~ poverty_rate_2012, mex_dat)
+
+summary(mod1)
+
+
+```
+
+# DF Betas
+
+DF Beta is a measure of the effect of outliers on our regression estimates. Gives us the "difference as the difference in the parameter estimate without each case divided by the standard error of the original parameter estimate" (FPSR, 226). Higher DF betas mean more change the beta estimate when the case is dropped from the model.
+
+```{r}
+
+# Get the DF Betas
+df_betas <- dfbetas(mod1)
+
+# Make a dataframe  
+df_betas_dat <- as.data.frame(df_betas)
+
+# Grab DF Betas for Poverty 
+df_beta_poverty <- df_betas_dat$poverty_rate_2012
+
+# Bind to the Original Data
+mex_dat <- cbind(mex_dat, df_beta_poverty)
+
+# Look at the largest DF Betas
+mex_dat |> 
+  # Round to for readability
+  mutate(df_beta_poverty = round(df_beta_poverty, 2)) |>
+  # Select state and df beta
+  select(state, df_beta_poverty) |>
+  # Sort DF_betas from lowest to highest
+  arrange(desc(df_beta_poverty)) |> 
+  # Print
+  head()
+
+
+
+```
+
+We see that Nuevo Leon and Oaxaca are potential outliers that change the beta estimate for poverty.  One solution is to dummy out these observations. 
+
+```{r}
+
+# Make Dummy Var for Nuevo Leon 
+mex_dat$nuevo_leon <- if_else(mex_dat$state=="Nuevo Leon", 1, 0) 
+
+# Make Dummy Var for Oaxaca
+mex_dat$oaxaca <- if_else(mex_dat$state=="Oaxaca", 1, 0) 
+
+# Now Run Model, Including Our Dummy Vars
+mod2 <- lm(pct_morena_2024 ~ poverty_rate_2012 + nuevo_leon + oaxaca, mex_dat)
+
+# Print Results 
+screenreg(list(mod1, mod2))
+
+```
+
+The estimate on poverty is smaller but still still positive and statistically significant once we dummy out the potential outliers, Nuevo Leon and Oaxaca.
+
+# Multicollinearity 
+
+```{r}
+
+# Estimate another model
+mod3 <- lm(pct_morena_2024 ~  poverty_rate_2012 + 
+             literacy_rate_2010 + log(gdp_cap_usd_2018), mex_dat)
+
+# Print the Results
+screenreg(mod3)
+
+# Get Variance Inflation Factor
+car::vif(mod3)
+
+
+```
+
+Higher VIFs indicate that the given variable is causing problematic multicollinearity. 
+
+
+
+
+
+
+

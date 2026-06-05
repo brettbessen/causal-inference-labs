@@ -1,0 +1,245 @@
+---
+title: "Average Treatment Effects and Uncertainty Estimates"
+output:
+  html_document:
+    df_print: paged
+  pdf_document: default
+---
+
+
+```{r setup}
+
+# install.packages("pacman")
+library(pacman)
+# load these packages
+p_load(haven, tidyverse, texreg, rstatix, 
+       marginaleffects, ggpubr, knitr, stargazer) 
+
+
+```
+
+
+
+
+# Survey Question
+
+
+¿Y qué tanto le molestaría a usted tener a un venezolano/immigrante/español como vecino? ¿Le molestaría
+mucho, algo, poco o nada?
+
+
+# Data Cleaning
+
+We'll create a numeric variable for the DV and a factor variable indicating treatment assignment.
+
+```{r data-setup}
+
+# read in data
+col_dat <- read_stata("lapop_colombia_2023.dta")
+
+
+# make immigration questions factor variables
+col_dat <- col_dat %>% 
+  mutate(across(starts_with("comcon"), ~as_factor(.x)))
+
+# recode immigration questions as numeric
+# 0 = nada, 3 = mucho
+col_dat <- col_dat %>% 
+  mutate(across(starts_with("comcon"), ~case_match(.x,
+                                                 "Nada" ~ 0,
+                                                 "Poco" ~ 1,
+                                                 "Algo" ~ 2,
+                                                 "Mucho" ~ 3),
+                .names = "{.col}_recode"))
+
+
+# make a single numeric column for all responses using coalesce 
+col_dat <-  col_dat %>% 
+  mutate(immig = coalesce(comcon3xa_recode, 
+                          comcon3xb_recode, 
+                          comcon3xc_recode))
+
+
+# make a treatment indicator 
+# individuals are missing if assigned to another treatment
+col_dat <- col_dat %>% 
+  mutate(tx = factor(case_when(
+    !is.na(comcon3xa_recode) ~ "venezuelans",
+    !is.na(comcon3xb_recode) ~ "immigrants",
+    !is.na(comcon3xc_recode) ~ "spaniards"
+    )))
+
+
+# a couple of covariates 
+col_dat <-  col_dat %>% 
+  mutate(
+    lr_ideology = as.numeric(l1n), # ideology
+    gender = factor(case_match(as.numeric(q1tc_r),  #gender
+                 1 ~ "hombre",
+                 2 ~ "mujer")), 
+    urban_rural = as_factor(ur)) # urban or rural
+          
+
+
+```
+
+# Descriptive Stats
+
+```{r}
+
+# treatment assignment
+col_dat %>% 
+  count(tx)
+
+# summarize our dependent variable 
+summary(col_dat$immig)
+
+# hisogram of our dv
+plot(as_factor(col_dat$immig),
+     main = "Bothered by having an immigrant/spaniard/venezuelan \nas a neighbor?")
+
+```
+
+# Means by Group
+
+```{r}
+
+# simple means by group
+col_dat %>% # our data
+  group_by(tx) %>%  # group by tx
+  summarize(mean(immig, na.rm = T)) # means by groups
+
+# a bit nicer 
+col_dat %>%    # our data
+  group_by(tx) %>%  # group by treatment 
+  summarize(bothers = mean(immig, na.rm = T),  # means by treatment
+            obs = n()) %>%  # number of observations
+  na.omit() %>% # drop row of missings
+  kable(digits = 2) # nice table, rounding to 2 digits
+
+```
+
+
+
+# T-Test
+
+First, we'll just compare the groups that read about "immigrants" and "spaniards"
+
+```{r}
+
+# just keep immigrants and spaniards treatment groups 
+col_dat_slim <- col_dat %>% 
+  filter(tx %in% c("immigrants", "spaniards"))
+
+# run our t-test (base R)
+t.test(formula = immig ~ tx, 
+       data = col_dat_slim)
+
+# average treatment affect
+ round(0.5825243 - 0.475, 
+       digits =  2) 
+
+```
+
+We can make comparisons between all treatment groups using the `rstatix` package.
+
+```{r}
+
+# t-tests
+col_dat %>% 
+  t_test(immig ~ tx) 
+  
+# use a bonferroni correction  
+col_dat %>% 
+  t_test(immig ~ tx, 
+         p.adjust.method = "bonferroni") %>% 
+ select(group1, group2, statistic, p.adj, p.adj.signif) # select columns
+  
+
+```
+
+
+
+
+# Using Regression 
+
+```{r}
+
+# regress immig on treatment
+reg1 <- lm(immig ~ tx, col_dat)
+
+screenreg(reg1)
+
+# print results
+#stargazer(reg1, type = "html", out = "reg1.htm", digits = 2)
+
+```
+
+The intercept is the mean in the immigrants group. Coefficients indicate differences between groups (treatment effects). Note that the results are identical to our t-tests. 
+
+# Plot means by group 
+
+We can easily plot means and confidence intervals using the `marginaleffects` package. 
+
+```{r}
+
+# plot means by treatment
+plot_predictions(model = reg1, 
+                 condition = "tx")
+
+# make it prettier
+plot_predictions(model = reg1, 
+                 condition = "tx") + 
+  labs(x = "treatment assigment",
+       y = "group mean", 
+       title = "Bothered by an....") +
+  theme_pubr()
+
+```
+
+
+We can get treatment effects between all groups using the `marginaleffects` package as well. This is particularly useful if we end up adding covariates. 
+
+```{r}
+
+avg_comparisons(model = reg1, 
+                variables = list(tx = "pairwise"))
+
+
+```
+
+The estimate column indicates treatment effects. 
+
+
+# Regression with covariates
+
+```{r}
+
+reg2 <- lm(immig ~ tx + lr_ideology + gender + urban_rural, col_dat)
+
+screenreg(list(reg1, reg2))
+
+# stargazer(reg1, reg2, type = "html", out = "reg2.htm", digits = 2)
+
+```
+
+In this case, the covariates are not very predictive, so we don't get much of an increase in precision. Note that we lose 100 observations to listwise deletion.
+
+## Treatment Effects and Errors 
+
+```{r}
+
+avg_comparisons(model = reg2, 
+                variables = list(tx = "pairwise"))
+
+
+```
+
+# Resources
+
+- The [webpage](https://marginaleffects.com/) for the `marginaleffects` package is very helpful. 
+
+
+
+
+

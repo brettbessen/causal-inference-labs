@@ -1,0 +1,39 @@
+\begin{table}
+\centering
+\begin{talltblr}[         %% tabularray outer open
+entry=none,label=none,
+note{}={* p < 0.1, ** p < 0.05, *** p < 0.01},
+]                     %% tabularray outer close
+{                     %% tabularray inner open
+colspec={Q[]Q[]Q[]},
+column{1}={halign=l,},
+column{2}={halign=c,},
+column{3}={halign=c,},
+hline{14}={1,2,3}{solid, 0.05em, black},
+}                     %% tabularray inner close
+\toprule
+& Quadratic & Linear with Kernel Weight \\ \midrule %% TinyTableHeader
+(Intercept)                                              & \num{0.769}***  & \num{0.819}***   \\
+& (\num{0.034})   & (\num{0.015})    \\
+Income\_Centered                                        & \num{-11.567}   & \num{-23.697}*** \\
+& (\num{8.101})   & (\num{3.219})    \\
+Participation                                            & \num{0.093}**   & \num{0.033}      \\
+& (\num{0.044})   & (\num{0.021})    \\
+I(Income\_Centered\textasciicircum{}2)                 & \num{562.247}   &                   \\
+& (\num{401.982}) &                   \\
+Income\_Centered × Participation                        & \num{19.300}*   & \num{26.594}***  \\
+& (\num{10.322})  & (\num{4.433})    \\
+Participation × I(Income\_Centered\textasciicircum{}2) & \num{-101.103}  &                   \\
+& (\num{502.789}) &                   \\
+Num.Obs.                                                 & \num{1948}      & \num{937}        \\
+R2                                                       & \num{0.036}     & \num{0.041}      \\
+R2 Adj.                                                  & \num{0.034}     & \num{0.038}      \\
+AIC                                                      & \num{1007.5}    & \num{750.9}      \\
+BIC                                                      & \num{1046.6}    & \num{775.2}      \\
+Log.Lik.                                                 & \num{-496.764}  & \num{-370.470}   \\
+F                                                        & \num{14.128}    & \num{55.653}     \\
+RMSE                                                     & \num{0.31}      & \num{0.34}       \\
+Std.Errors                                               & HC3              & HC3               \\
+\bottomrule
+\end{talltblr}
+\end{table}
